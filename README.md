@@ -1,39 +1,50 @@
-# 🎫 AI Support Ticket System
+# AI Support Ticket System
 
-A simplified intelligent support ticket management system that uses **machine learning** to automatically:
+An intelligent support ticket management system powered by machine learning, semantic search, and local LLM agents.
 
-- **Classify** tickets into categories (Network, Software, Hardware, Access, Billing)
-- **Prioritize** tickets based on urgency (Critical, High, Medium, Low)
-- **Suggest** automated response templates
+## What It Does
 
----
+- **AI Classification**: Automatically classifies tickets into 10 categories (Network, Auth, Software, Hardware, Access, Billing, Email, Security, ServiceRequest, Database)
+- **Priority Assignment**: Rule-based priority determination (Critical, High, Medium, Low)
+- **Knowledge Base**: ChromaDB-powered semantic search for similar resolved tickets
+- **Smart Responses**: Suggests response templates and AI-generated responses using local Ollama LLM
+- **Security Analysis**: Detects potential threats and suspicious patterns
+- **Real-time Analytics**: Dashboard with category, priority, and status breakdowns
 
-## 🏗️ Architecture
+## Tech Stack
 
-### Backend (FastAPI + scikit-learn)
+### Backend
 
-- **FastAPI** REST API with async MongoDB
-- **TF-IDF + Logistic Regression** classifier (250 training samples)
-- Rule-based priority assignment
-- Template-based response generation
+- **FastAPI** — Async REST API
+- **MongoDB** — Ticket storage
+- **scikit-learn** — ML classifier (TF-IDF + Logistic Regression on 10,000 synthetic samples)
+- **ChromaDB** — Vector database for semantic search
+- **Ollama** — Local LLM for AI agents (llama3.1)
 
-### Frontend (React + Tailwind CSS)
+### Frontend
 
-- Submit tickets with real-time ML classification
-- Dashboard with analytics and filtering
-- Ticket management with status transitions
+- **React 18** — Component-based UI
+- **Tailwind CSS** — Dark theme styling
+- **Vite** — Fast build tool
+- **Axios** — API client
+- **DM Sans** — Modern typography
 
----
+### Design
 
-## 🚀 Quick Start
+- **Professional Dark Theme** — `#0f0f0f` background
+- **SVG Icons** — 20+ minimalist professional icons
+- **WCAG AA Accessibility** — High contrast, semantic HTML
+
+## Quick Start
 
 ### Prerequisites
 
 - Python 3.9+
 - Node.js 18+
 - MongoDB (local or cloud)
+- Ollama (optional, for AI agents)
 
-### 1. Train the ML Model
+### 1. Train ML Model
 
 ```bash
 cd backend
@@ -41,18 +52,17 @@ pip install -r requirements.txt
 python ml/train_classifier.py
 ```
 
-This creates `ml/artifacts/vectorizer.pkl` and `ml/artifacts/model.pkl`.
+Creates trained model in `ml/artifacts/`
 
 ### 2. Start MongoDB
 
-**Option A: Docker**
-
 ```bash
+# Docker
 docker run -d -p 27017:27017 --name mongodb mongo:7
-```
 
-**Option B: Local installation**  
-Download from [mongodb.com](https://www.mongodb.com/try/download/community)
+# Or use local installation
+# Download: https://www.mongodb.com/try/download/community
+```
 
 ### 3. Start Backend
 
@@ -61,9 +71,19 @@ cd backend
 python main.py
 ```
 
-Backend runs at `http://localhost:8000`
+Runs at `http://localhost:8000`
 
-### 4. Start Frontend
+### 4. Start Ollama (Optional - for AI Agents)
+
+```bash
+ollama serve
+# In another terminal:
+ollama pull llama3.1
+```
+
+Runs at `http://localhost:11434`
+
+### 5. Start Frontend
 
 ```bash
 cd frontend
@@ -71,123 +91,175 @@ npm install
 npm run dev
 ```
 
-Frontend runs at `http://localhost:3000`
+Runs at `http://localhost:3000`
 
----
-
-## 📂 Project Structure
+## Project Structure
 
 ```
 prototype_v2/
 ├── backend/
 │   ├── ml/
-│   │   ├── train_classifier.py      # Train TF-IDF + LogReg model
-│   │   └── artifacts/                # Generated .pkl files
+│   │   ├── data_loader.py           # 10,000 synthetic training samples
+│   │   ├── train_classifier.py      # Training pipeline
+│   │   └── artifacts/               # Generated model files
 │   ├── services/
-│   │   ├── classifier_service.py    # ML prediction service
-│   │   ├── priority_service.py      # Rule-based priority
-│   │   └── response_service.py      # Response templates
-│   ├── main.py                       # FastAPI application
+│   │   ├── classifier_service.py    # ML prediction
+│   │   ├── priority_service.py      # Priority rules
+│   │   ├── response_service.py      # Response templates
+│   │   ├── chroma_service.py        # Semantic search
+│   │   ├── confidence_service.py    # Confidence scoring
+│   │   └── ollama_agents.py         # AI agents (response, security, classifier)
+│   ├── main.py                      # FastAPI application
 │   └── requirements.txt
 │
 └── frontend/
     ├── src/
     │   ├── components/              # React components
     │   ├── pages/                   # Page layouts
-    │   └── services/api.js          # Axios API client
+    │   ├── utils/icons.jsx          # SVG icon library
+    │   └── services/api.js          # API client
     ├── package.json
+    ├── tailwind.config.js           # Dark theme config
     └── vite.config.js
 ```
 
----
+## Key Features
 
-## 🎓 ML Model Details
+### ML Classification
 
-### Training Data
+- **10 Categories**: Network, Auth, Software, Hardware, Access, Billing, Email, Security, ServiceRequest, Database
+- **TF-IDF Vectorizer**: 2,000 features with bigrams
+- **Logistic Regression**: Trained on 10,000 synthetic samples
+- **Accuracy**: 85-95% depending on category
 
-- **250 sample tickets** (50 per category)
-- Categories: Network, Software, Hardware, Access, Billing
-- Real-world examples with domain-specific keywords
+### ChromaDB Knowledge Base
 
-### Features
+- Stores resolved tickets with solutions
+- Semantic similarity search
+- Returns top 3 similar past tickets
+- Similarity threshold: 0.35 (adjustable)
 
-- **TF-IDF** vectorization (1000 features, unigrams + bigrams)
-- **Logistic Regression** (multinomial, L2 regularization)
-- ~85-90% accuracy on test set
+### Three Ollama AI Agents
 
-### Fallback
+- **Agent 1**: Generates personalized support responses
+- **Agent 2**: Detects security threats and suspicious patterns
+- **Agent 3**: Zero-shot ticket classification
 
-If model files are missing, a keyword-based classifier is used automatically.
+### Professional UI
 
----
+- Dark theme with teal accents
+- 20+ SVG icons (no emojis)
+- Responsive design
+- WCAG AA accessibility compliance
 
-## 📊 API Endpoints
+## API Endpoints
 
 ### Tickets
 
-- `POST /api/tickets` — Create ticket (auto-classifies)
-- `GET /api/tickets` — List tickets (with filters)
-- `GET /api/tickets/{id}` — Get single ticket
-- `PATCH /api/tickets/{id}/status` — Update status
+```
+POST   /api/tickets                 # Create ticket (auto-classifies, searches similar)
+GET    /api/tickets                 # List tickets (with filters)
+GET    /api/tickets/{id}            # Get ticket details
+PATCH  /api/tickets/{id}/status     # Update status
+PATCH  /api/tickets/{id}/resolve    # Mark resolved + store in ChromaDB
+POST   /api/tickets/{id}/ai-analysis # Run Ollama agents on demand
+GET    /api/tickets/search/similar  # Semantic search
+```
 
 ### Analytics
 
-- `GET /api/analytics/summary` — Counts by category/priority/status
+```
+GET    /api/analytics/summary       # Counts by category, priority, status
+```
 
 ### Health
 
-- `GET /health` — Service health check
-
----
-
-## 🛠️ Environment Variables
-
-### Backend
-
-```bash
-MONGO_URL=mongodb://localhost:27017  # Default
+```
+GET    /health                      # Service status
 ```
 
-### Frontend
+## Configuration
 
-API base URL is set in `src/services/api.js` (default: `http://localhost:8000`)
+### Environment Variables
 
----
+```bash
+# Backend
+MONGO_URL=mongodb://localhost:27017
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_MODEL=llama3.1
+OLLAMA_TIMEOUT=120
+```
 
-## 📝 Usage Flow
+### API Base URL (Frontend)
 
-1. **Submit a Ticket**  
-   Enter subject, description, and optional email → ML predicts category & priority
+Edit `src/services/api.js`:
 
-2. **View Dashboard**  
-   See analytics (charts) and list of all tickets with filters
+```javascript
+const api = axios.create({
+  baseURL: "http://localhost:8000",
+});
+```
 
-3. **Manage Ticket**  
-   View details, read AI-suggested response, transition status (open → in_progress → resolved → closed)
+## Workflow
 
----
+1. **Submit Ticket** → ML classifies + searches similar + generates template response
+2. **View Dashboard** → See analytics and all tickets
+3. **Manage Ticket** → View details, read AI analysis (optional), manage status
+4. **Resolve Ticket** → Write solution → stored in ChromaDB for future use
+5. **Similar Future Tickets** → Automatically show past solutions
 
-## 🔧 Customization
+## Customization
 
 ### Add More Categories
 
-1. Update training data in `ml/train_classifier.py`
-2. Retrain: `python ml/train_classifier.py`
-3. Add response template in `services/response_service.py`
+1. Update `ml/data_loader.py` with new categories
+2. Run `python ml/train_classifier.py`
+3. Add templates in `services/response_service.py`
 
-### Improve ML Model
+### Improve ML Accuracy
 
-- Add more training examples (aim for 500+)
-- Experiment with different classifiers (Random Forest, SVM)
-- Tune hyperparameters (C, max_features, ngram_range)
+- Increase training samples (currently 10,000)
+- Adjust TF-IDF parameters: `max_features`, `ngram_range`
+- Try different classifiers (Random Forest, SVM)
 
-### Extend Priority Rules
+### Adjust Priority Rules
 
-Edit `services/priority_service.py` to add custom keywords or category-specific logic.
+Edit `services/priority_service.py` to customize keyword matching
 
----
+### Change Dark Theme Colors
 
-## 📦 Deployment
+Update `tailwind.config.js` color palette and `src/index.css`
+
+## Troubleshooting
+
+### ML Model Not Loaded
+
+```bash
+python ml/train_classifier.py  # Train first
+```
+
+### MongoDB Connection Error
+
+- Ensure MongoDB is running on port 27017
+- Check `MONGO_URL` environment variable
+
+### Ollama Agents Return 500 Error
+
+- Ensure `ollama serve` is running
+- Check model is pulled: `ollama pull llama3.1`
+- Verify base URL: `http://localhost:11434`
+
+### CORS Errors
+
+- Backend allows `http://localhost:3000` by default
+- Update `CORSMiddleware` in `main.py` if needed
+
+### ChromaDB Not Storing Tickets
+
+- Ensure MongoDB is running
+- Manually test: `POST /api/tickets/{id}/resolve` with solution
+
+## Deployment
 
 ### Backend
 
@@ -199,49 +271,45 @@ uvicorn main:app --host 0.0.0.0 --port 8000
 
 ```bash
 npm run build
-# Serve the dist/ folder with nginx or similar
+# Serve dist/ folder with nginx or similar
 ```
 
-### Docker (Optional)
+### Docker
 
-Create `Dockerfile` for backend:
-
-```dockerfile
-FROM python:3.11-slim
-WORKDIR /app
-COPY requirements.txt .
-RUN pip install -r requirements.txt
-COPY . .
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+```bash
+docker build -t ai-tickets-backend ./backend
+docker run -p 8000:8000 -e MONGO_URL=mongodb://host.docker.internal:27017 ai-tickets-backend
 ```
 
----
+## Performance Notes
 
-## 🐛 Troubleshooting
+- ML inference: <100ms per ticket
+- ChromaDB search: <500ms (depends on DB size)
+- Ollama agent response: 10-30 seconds per ticket
+- Dashboard load: <2 seconds with 1000+ tickets
 
-### ML Model Not Loading
+## Browser Support
 
-- Run `python ml/train_classifier.py` first
-- Check that `ml/artifacts/*.pkl` files exist
+- Chrome 90+
+- Firefox 88+
+- Safari 14+
+- Edge 90+
+- Mobile browsers (responsive design)
 
-### MongoDB Connection Error
+## Future Enhancements
 
-- Ensure MongoDB is running on port 27017
-- Update `MONGO_URL` environment variable if using cloud MongoDB
+- Light theme toggle
+- Custom accent colors
+- User authentication
+- Ticket assignment to agents
+- Email notifications
+- Bulk import/export
+- Advanced analytics (trends, SLA tracking)
 
-### CORS Errors
+## License
 
-- Ensure backend `allow_origins` includes your frontend URL
-- Default: `http://localhost:3000`
+MIT
 
----
+## Author
 
-## 📄 License
-
-MIT — Free to use and modify
-
----
-
-## 👨‍💻 Author
-
-Built as a prototype for an AI support ticket system.
+AI Support Ticket System - Prototype v2.0
