@@ -36,8 +36,9 @@ def train_model():
     print("=" * 80)
 
     # Load high-quality synthetic data
-    print("\n[1/4] Loading training data from data_loader...")
-    df = load_training_data(use_synthetic=True)
+    print("\n[1/4] Loading training data from all sources...")
+    data_dir = Path(__file__).parent / "datasets"
+    df = load_training_data(data_dir=str(data_dir), use_synthetic=True)
     texts = df["text"].tolist()
     labels = df["category"].tolist()
     print(f"  ✓ Total samples: {len(texts)}")
@@ -67,15 +68,15 @@ def train_model():
     X_test_vec = vectorizer.transform(X_test)
     print(f"  ✓ Vocabulary size: {len(vectorizer.get_feature_names_out())}")
 
-    # Logistic Regression
+    # Logistic Regression with class weights to handle imbalance
     print("\n[4/4] Training Logistic Regression classifier...")
     model = LogisticRegression(
-        max_iter=2000,            # Increased for better convergence
-        C=0.5,                    # Slightly more regularization for 10 classes
+        max_iter=3000,            # Increased for better convergence
+        C=0.3,                    # More regularization to prevent overfitting
         random_state=42,
-        multi_class="multinomial",
         solver="lbfgs",
         n_jobs=-1,                # Use all CPU cores
+        class_weight='balanced',  # ← Handle class imbalance automatically
     )
     model.fit(X_train_vec, y_train)
 

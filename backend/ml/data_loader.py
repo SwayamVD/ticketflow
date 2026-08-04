@@ -558,67 +558,118 @@ def load_training_data(
     data_dir: Optional[str] = None, use_synthetic: bool = True
 ) -> pd.DataFrame:
     """
-    Load training data from CSV files or generate synthetic data.
+    Load training data from multiple sources:
+    1. customer_support_tickets.csv (real Kaggle data)
+    2. prepared_tickets.csv (pre-labeled real data)
+    3. synthetic_tickets.csv (high-quality synthetic fallback)
+    
+    Returns combined, BALANCED dataset.
     """
     dfs = []
 
     if data_dir and os.path.exists(data_dir):
+        # ── Load prepared_tickets.csv (pre-labeled) ──────────────────────────
+        prepared_csv = os.path.join(data_dir, "prepared_tickets.csv")
+        if os.path.exists(prepared_csv):
+            try:
+                df_prepared = pd.read_csv(prepared_csv)
+                if len(df_prepared) > 0 and 'text' in df_prepared.columns and 'category' in df_prepared.columns:
+                    df_prepared = df_prepared.dropna(subset=['text', 'category'])
+                    df_prepared = df_prepared[df_prepared['text'].str.len() > 20]
+                    df_prepared['priority'] = df_prepared.get('priority', 'Medium')
+                    dfs.append(df_prepared[['text', 'category', 'priority']])
+                    print(f"✓ Loaded {len(df_prepared)} samples from prepared_tickets.csv")
+            except Exception as e:
+                print(f"⚠ Failed to load prepared_tickets.csv: {e}")
+
+        # ── Load customer_support_tickets.csv (real Kaggle data) ──────────────
         customer_csv = os.path.join(data_dir, "customer_support_tickets.csv")
         if os.path.exists(customer_csv):
-            # try:
+            try:
                 df_raw = pd.read_csv(customer_csv)
-                # logger.info(f"Loaded {len(df_raw)} rows from {customer_csv}")
-                text_col = next(
-                    (
-                        c
-                        for c in df_raw.columns
-                        if "description" in c.lower()
-                        or "body" in c.lower()
-                        or "text" in c.lower()
-                        or "ticket_description" in c.lower()
-                    ),
-                    None,
-                )
-                label_col = next(
-                    (
-                        c
-                        for c in df_raw.columns
-                        if "type" in c.lower()
-                        or "category" in c.lower()
-                        or "topic" in c.lower()
-                        or "issue_type" in c.lower()
-                    ),
-                    None,
-                )
+                
+                # Find text column
+                text_col = None
+                for col in df_raw.columns:
+                    if any(x in col.lower() for x in ['description', 'body', 'text', 'subject', 'ticket']):
+                        text_col = col
+                        break
+                
+                # Find label column
+                label_col = None
+                for col in df_raw.columns:
+                    if any(x in col.lower() for x in ['type', 'category', 'topic', 'issue', 'ticket type']):
+                        label_col = col
+                        break
+                
+                # Find priority column
+                priority_col = None
+                for col in df_raw.columns:
+                    if 'priority' in col.lower():
+                        priority_col = col
+                        break
+                
                 if text_col and label_col:
                     df_mapped = pd.DataFrame()
-                    df_mapped["text"] = df_raw[text_col].astype(str)
-                    df_mapped["raw_label"] = df_raw[label_col].astype(str)
-                    df_mapped["category"] = df_mapped["raw_label"].apply(map_label)
-                    df_mapped = df_mapped.dropna(subset=["category"])
-                    df_mapped["priority"] = "Medium"
-                    dfs.append(df_mapped[["text", "category", "priority"]])
-                    # logger.info(f"Mapped {len(df_mapped)} samples from Kaggle dataset")
-            # except Exception as e:
-            #     logger.warning(f"Failed to load Kaggle dataset: {e}")
+                    df_mapped['text'] = df_raw[text_col].astype(str).fillna('')
+                    df_mapped['raw_label'] = df_raw[label_col].astype(str).fillna('Unknown')
+                    df_mapped['category'] = df_mapped['raw_label'].apply(map_label)
+                    df_mapped['priority'] = df_raw[priority_col].astype(str) if priority_col else 'Medium'
+                    
+                    # Clean up
+                    df_mapped = df_mapped.dropna(subset=['category'])
+                    df_mapped = df_mapped[df_mapped['text'].str.len() > 20]
+                    df_mapped = df_mapped[df_mapped['category'].isin(ALL_CATEGORIES)]
+                    
+                    if len(df_mapped) > 0:
+                        dfs.append(df_mapped[['text', 'category', 'priority']])
+                        print(f"✓ Loaded {len(df_mapped)} samples from customer_support_tickets.csv")
+            except Exception as e:
+                print(f"⚠ Failed to load customer_support_tickets.csv: {e}")
 
-    if use_synthetic or not dfs:
+    # ── Generate synthetic data ────────────────────────────────────────────────
+    if use_synthetic:
         synthetic_df = generate_synthetic_tickets()
         dfs.append(synthetic_df)
+        print(f"✓ Generated {len(synthetic_df)} synthetic samples")
 
     if not dfs:
         raise ValueError("No training data available.")
 
+    # ── Combine all datasets ──────────────────────────────────────────────────
     combined = pd.concat(dfs, ignore_index=True)
-    combined = combined.dropna(subset=["text", "category"])
-    combined = combined[combined["text"].str.len() > 20]
-    combined = combined[combined["category"].isin(ALL_CATEGORIES)]
+    combined = combined.dropna(subset=['text', 'category'])
+    combined = combined[combined['text'].str.len() > 20]
+    combined = combined[combined['category'].isin(ALL_CATEGORIES)]
+    combined = combined.drop_duplicates(subset=['text'], keep='first')
 
-    # logger.info(
-    #     f"Total training samples: {len(combined)} | "
-    #     f"Categories: {combined['category'].value_counts().to_dict()}"
-    # )
-    return combined
+    print(f"\n✓ Before balancing: {len(combined)} total samples")
+    print(f"  Distribution: {combined['category'].value_counts().to_dict()}")
+
+    # ── BALANCE DATASET: Sample equally from each category ──────────────────
+    # Find the target sample count (use median to avoid too many or too few)
+    samples_per_category = combined['category'].value_counts()
+    target_samples = int(samples_per_category.median())  # Use median, not max
+    
+    balanced_dfs = []
+    for category in ALL_CATEGORIES:
+        category_data = combined[combined['category'] == category]
+        if len(category_data) > 0:
+            # Upsample if too few, downsample if too many
+            if len(category_data) < target_samples:
+                category_data = category_data.sample(n=target_samples, replace=True, random_state=42)
+            else:
+                category_data = category_data.sample(n=target_samples, replace=False, random_state=42)
+            balanced_dfs.append(category_data)
+    
+    balanced = pd.concat(balanced_dfs, ignore_index=True)
+    balanced = balanced.sample(frac=1, random_state=42).reset_index(drop=True)
+
+    print(f"\n✓ After balancing: {len(balanced)} total samples")
+    print(f"  Target per category: {target_samples}")
+    print(f"  Distribution: {balanced['category'].value_counts().to_dict()}\n")
+    
+    return balanced
 
 
 def train_val_test_split(
