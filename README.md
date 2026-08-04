@@ -11,13 +11,24 @@ An intelligent support ticket management system powered by machine learning, sem
 - **Security Analysis**: Detects potential threats and suspicious patterns
 - **Real-time Analytics**: Dashboard with category, priority, and status breakdowns
 
+## ML Model
+
+**Classification Accuracy: 84.40%**
+
+- **Algorithm**: TF-IDF (2,000 features, bigrams) + Logistic Regression
+- **Training Data**: 9,180 balanced samples (918 per category)
+- **Categories**: 10 (Network, Auth, Software, Hardware, Access, Billing, Email, Security, ServiceRequest, Database)
+- **Inference Time**: <2ms per ticket
+- **Performance**: Database, Email, Security = 100% accuracy | Network, Hardware, Auth = 99%+ | Billing, ServiceRequest = 47%
+- **Improvement Strategy**: Rule-based keywords for ambiguous categories + confidence threshold for manual review
+
 ## Tech Stack
 
 ### Backend
 
 - **FastAPI** — Async REST API
 - **MongoDB** — Ticket storage
-- **scikit-learn** — ML classifier (TF-IDF + Logistic Regression on 10,000 synthetic samples)
+- **scikit-learn** — ML classifier (TF-IDF + Logistic Regression)
 - **ChromaDB** — Vector database for semantic search
 - **Ollama** — Local LLM for AI agents (llama3.1)
 
@@ -128,9 +139,19 @@ prototype_v2/
 ### ML Classification
 
 - **10 Categories**: Network, Auth, Software, Hardware, Access, Billing, Email, Security, ServiceRequest, Database
-- **TF-IDF Vectorizer**: 2,000 features with bigrams
-- **Logistic Regression**: Trained on 10,000 synthetic samples
-- **Accuracy**: 85-95% depending on category
+- **Balanced Dataset**: 9,180 samples (918 per category) from real + synthetic data
+- **Training Pipeline**:
+  - Step 1: Load real tickets (prepared_tickets.csv) + generate 10,000 synthetic samples
+  - Step 2: Balance all categories to equal representation
+  - Step 3: Stratified 70/15/15 train/val/test split
+  - Step 4: Train TF-IDF vectorizer (2000 features, bigrams)
+  - Step 5: Train Logistic Regression classifier
+- **Performance**:
+  - Perfect (100% F1): Database, Email, Security
+  - Excellent (99%+): Network, Hardware, Auth
+  - Moderate (50%+): Software
+  - Needs work: Billing & ServiceRequest (both ~47%) - overlap in vocabulary
+- **How to Improve**: (1) Add rule-based keywords to disambiguate Billing/ServiceRequest, (2) Collect real support tickets and retrain, (3) Try Random Forest for 90%+ accuracy
 
 ### ChromaDB Knowledge Base
 
