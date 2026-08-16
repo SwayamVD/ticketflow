@@ -24,6 +24,7 @@ from services.chroma_service import (
 )
 from services.confidence_service import compute_confidence
 from services.ollama_agents import run_all_agents, OLLAMA_MODEL  # Used only in /ai-analysis endpoint
+from services.text_validation_service import text_validation_service
 
 # ── App init ──────────────────────────────────────────────────────────────────
 
@@ -31,7 +32,7 @@ app = FastAPI(title="AI Support Ticket API", version="2.0.0")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=["http://localhost:3001", "http://127.0.0.1:5173", "http://localhost:5173"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -145,13 +146,20 @@ async def create_ticket(ticket: TicketCreate):
     Submit a new support ticket.
 
     Pipeline:
-      1. ML classifier → category + confidence
-      2. Rule engine   → priority
-      3. ChromaDB      → search for similar RESOLVED tickets (past solutions)
-      4. Template      → suggested response
-      5. Persist to MongoDB
+      1. Text validation → reject gibberish/invalid input
+      2. ML classifier → category + confidence
+      3. Rule engine   → priority
+      4. ChromaDB      → search for similar RESOLVED tickets (past solutions)
+      5. Template      → suggested response
+      6. Persist to MongoDB
     """
     combined_text = f"{ticket.subject}. {ticket.description}"
+
+    # ── Text validation ──────────────────────────────────────────────────────
+    try:
+        text_validation_service.validate_or_raise(combined_text, min_words=3)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
     # ── ML classification ──
     classification = classifier_service.predict(combined_text)
