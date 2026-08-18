@@ -22,7 +22,6 @@ from services.chroma_service import (
     search_similar_tickets,
     get_collection_size,
 )
-from services.confidence_service import compute_confidence
 from services.ollama_agents import run_all_agents, OLLAMA_MODEL  # Used only in /ai-analysis endpoint
 from services.text_validation_service import text_validation_service
 from services.user_service import user_service

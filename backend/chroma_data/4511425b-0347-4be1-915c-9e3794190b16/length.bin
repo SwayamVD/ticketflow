@@ -1,1 +1,5 @@
-invalid type: string "I cannot access my billing dashboard to update my credit card because the page keeps throwing a 500 internal server error. I need to pay my invoice today before my service gets cut off.. I cannot access my billing dashboard to update my credit card because the page keeps throwing a 500 internal server error. I need to pay my invoice today before my service gets cut off.ÿÿÿÿÿÿ
+{"$and": [{"color" : "red"}, {"price": {"$gte": 4.20}}]}`. Optional.
+            limit: The number of documents to return. Optional.
+            offset: The offset to start returning results from. Useful for paging results with limit. Optional.
+            where_document: A WhereDocument type dict used to filter by the documents. E.g. `{"$contains": "hello"}`. Optional.
+            include: A list
