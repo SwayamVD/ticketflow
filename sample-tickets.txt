@@ -1,0 +1,38 @@
+1. Authentication / Login
+I have been trying to log into my account, but it keeps saying that my password is incorrect even though I am sure it is correct.
+The login page keeps refreshing after I enter my credentials and I cannot access my dashboard.
+I forgot my password and the password reset email never arrives.
+My account was working yesterday, but today I am unable to sign in.
+2. Payment / Billing
+My payment was deducted from my bank account but the order still shows as unpaid.
+I was charged twice for the same transaction. Please check and refund the duplicate payment.
+The invoice generated for my subscription has the wrong amount.
+My credit card is being declined when I try to complete the payment.
+3. Account / Profile
+I changed my phone number but the new number is not appearing in my account settings.
+I want to change the email address associated with my account.
+My profile information disappeared after I updated my account.
+I am unable to update my username because the save button does nothing.
+4. Technical / Application Issues
+The application crashes every time I try to open the reports section.
+The dashboard is loading very slowly and sometimes does not load at all.
+I clicked the submit button but nothing happens and no error message is displayed.
+The application suddenly stopped working after the latest update.
+5. Network / Connectivity
+I cannot connect to the service even though my internet connection is working normally.
+The application keeps disconnecting from the server every few minutes.
+The website works on mobile data but does not work when I use my office Wi-Fi.
+I am getting a connection timeout whenever I try to access the API.
+6. Order / Service
+I placed an order two days ago but the status has not changed from processing.
+The service I purchased has not been activated yet.
+My order shows as delivered but I have not received anything.
+I received the wrong item in my order and need it replaced.
+7. Access / Permissions
+I am unable to access the admin dashboard even though my manager assigned me admin access.
+The system says I do not have permission to download the report.
+My colleague can access the feature but I get an access denied error.
+8. Data / Database
+Some of my previously saved records are missing from the dashboard.
+The customer information displayed in the application does not match the data I entered.
+I updated a record successfully, but after refreshing the page the old information appears again.

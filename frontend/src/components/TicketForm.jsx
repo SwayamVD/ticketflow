@@ -3,7 +3,7 @@ import toast from "react-hot-toast";
 import { ticketsAPI } from "../services/api.js";
 import { IconLoader } from "../utils/icons.jsx";
 
-export default function TicketForm({ onSuccess }) {
+export default function TicketForm({ onSuccess, userRole }) {
   const [formData, setFormData] = useState({
     subject: "",
     description: "",
@@ -26,6 +26,7 @@ export default function TicketForm({ onSuccess }) {
       const payload = {
         subject: formData.subject,
         description: formData.description,
+        user_role: userRole,
         ...(formData.user_email && { user_email: formData.user_email }),
       };
       const response = await ticketsAPI.create(payload);

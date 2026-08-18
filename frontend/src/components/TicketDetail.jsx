@@ -18,7 +18,7 @@ const NEXT_LABEL = {
   resolved: "Close Ticket",
 };
 
-export default function TicketDetail({ ticket: initial }) {
+export default function TicketDetail({ ticket: initial, userRole }) {
   const [ticket, setTicket] = useState(initial);
   const [updating, setUpdating] = useState(false);
 
@@ -60,6 +60,7 @@ export default function TicketDetail({ ticket: initial }) {
       const res = await ticketsAPI.resolveTicket(
         ticket.ticket_id,
         finalSolution.trim(),
+        userRole,
       );
       setTicket((t) => ({
         ...t,
@@ -164,8 +165,8 @@ export default function TicketDetail({ ticket: initial }) {
 
         {/* ── Action buttons ─────────────────────────────────────────── */}
         <div className="mt-6 flex flex-wrap gap-3">
-          {/* open → in_progress */}
-          {ticket.status === "open" && (
+          {/* Support Engineer only: open → in_progress */}
+          {userRole === "support_engineer" && ticket.status === "open" && (
             <button
               onClick={handleStatusUpdate}
               disabled={updating}
@@ -175,18 +176,20 @@ export default function TicketDetail({ ticket: initial }) {
             </button>
           )}
 
-          {/* in_progress → resolve (with solution) */}
-          {ticket.status === "in_progress" && !showResolveForm && (
-            <button
-              onClick={() => setShowResolveForm(true)}
-              className="btn-primary"
-            >
-              Mark Resolved
-            </button>
-          )}
+          {/* Support Engineer only: in_progress → resolve (with solution) */}
+          {userRole === "support_engineer" &&
+            ticket.status === "in_progress" &&
+            !showResolveForm && (
+              <button
+                onClick={() => setShowResolveForm(true)}
+                className="btn-primary"
+              >
+                Mark Resolved
+              </button>
+            )}
 
-          {/* resolved → closed */}
-          {ticket.status === "resolved" && (
+          {/* Support Engineer only: resolved → closed */}
+          {userRole === "support_engineer" && ticket.status === "resolved" && (
             <button
               onClick={handleStatusUpdate}
               disabled={updating}
@@ -196,8 +199,8 @@ export default function TicketDetail({ ticket: initial }) {
             </button>
           )}
 
-          {/* Find similar — on-demand */}
-          {!similarLoaded && (
+          {/* Support Engineer only: Find similar */}
+          {userRole === "support_engineer" && !similarLoaded && (
             <button
               onClick={loadSimilar}
               disabled={loadingSimilar}
@@ -207,51 +210,66 @@ export default function TicketDetail({ ticket: initial }) {
               {loadingSimilar ? "Searching…" : "Find Similar Tickets"}
             </button>
           )}
+
+          {/* Normal users can only find similar tickets */}
+          {userRole === "normal_user" && !similarLoaded && (
+            <button
+              onClick={loadSimilar}
+              disabled={loadingSimilar}
+              className="btn-secondary flex items-center gap-2"
+            >
+              <IconRefresh className="w-4 h-4" />
+              {loadingSimilar ? "Searching…" : "Find Similar Solutions"}
+            </button>
+          )}
         </div>
 
         {/* ── Resolve form ───────────────────────────────────────────── */}
-        {showResolveForm && ticket.status === "in_progress" && (
-          <form onSubmit={handleResolve} className="mt-5 space-y-3">
-            <div>
-              <label className="block text-sm font-medium text-dark-text mb-2">
-                Final Solution <span className="text-[#ff8888]">*</span>
-              </label>
-              <p className="text-xs text-dark-text-muted mb-3">
-                Describe exactly what resolved this ticket. This will be stored
-                in the knowledge base and surfaced for similar future tickets.
-              </p>
-              <textarea
-                value={finalSolution}
-                onChange={(e) => setFinalSolution(e.target.value)}
-                rows={5}
-                required
-                placeholder="e.g. The VPN certificate had expired. I renewed it via the admin panel at Settings → Certificates → Renew and pushed the config to the user's device. Issue resolved after reconnect."
-                className="input-dark w-full resize-none"
-              />
-              <p
-                className={`text-xs mt-2 ${finalSolution.length < 10 ? "text-[#ff8888]" : "text-dark-text-muted"}`}
-              >
-                {finalSolution.length} characters (min 10)
-              </p>
-            </div>
-            <div className="flex gap-3">
-              <button
-                type="submit"
-                disabled={resolving}
-                className="btn-primary"
-              >
-                {resolving ? "Saving…" : "Confirm Resolution"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowResolveForm(false)}
-                className="btn-secondary"
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
-        )}
+        {userRole === "support_engineer" &&
+          showResolveForm &&
+          ticket.status === "in_progress" && (
+            <form onSubmit={handleResolve} className="mt-5 space-y-3">
+              <div>
+                <label className="block text-sm font-medium text-dark-text mb-2">
+                  Final Solution <span className="text-[#ff8888]">*</span>
+                </label>
+                <p className="text-xs text-dark-text-muted mb-3">
+                  Describe exactly what resolved this ticket. This will be
+                  stored in the knowledge base and surfaced for similar future
+                  tickets.
+                </p>
+                <textarea
+                  value={finalSolution}
+                  onChange={(e) => setFinalSolution(e.target.value)}
+                  rows={5}
+                  required
+                  placeholder="e.g. The VPN certificate had expired. I renewed it via the admin panel at Settings → Certificates → Renew and pushed the config to the user's device. Issue resolved after reconnect."
+                  className="input-dark w-full resize-none"
+                />
+                <p
+                  className={`text-xs mt-2 ${finalSolution.length < 10 ? "text-[#ff8888]" : "text-dark-text-muted"}`}
+                >
+                  {finalSolution.length} characters (min 10)
+                </p>
+              </div>
+              <div className="flex gap-3">
+                <button
+                  type="submit"
+                  disabled={resolving}
+                  className="btn-primary"
+                >
+                  {resolving ? "Saving…" : "Confirm Resolution"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowResolveForm(false)}
+                  className="btn-secondary"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
       </div>
 
       {/* ── Final solution (already resolved) ────────────────────────── */}
@@ -298,6 +316,7 @@ export default function TicketDetail({ ticket: initial }) {
       <OllamaAnalysis
         ticketId={ticket.ticket_id}
         analysis={ticket.ollama_analysis ?? null}
+        userRole={userRole}
       />
     </div>
   );

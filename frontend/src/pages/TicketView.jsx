@@ -4,7 +4,7 @@ import { ticketsAPI } from "../services/api.js";
 import TicketDetail from "../components/TicketDetail.jsx";
 import { IconArrowRight } from "../utils/icons.jsx";
 
-export default function TicketView() {
+export default function TicketView({ userRole }) {
   const { ticketId } = useParams();
   const navigate = useNavigate();
   const [ticket, setTicket] = useState(null);
@@ -55,7 +55,7 @@ export default function TicketView() {
         Back to Dashboard
       </button>
 
-      {ticket && <TicketDetail ticket={ticket} />}
+      {ticket && <TicketDetail ticket={ticket} userRole={userRole} />}
     </div>
   );
 }

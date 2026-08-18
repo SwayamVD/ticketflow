@@ -1,4 +1,4 @@
-# AI Support Ticket System
+# ConfiTicketAI
 
 An intelligent support ticket management system powered by machine learning, semantic search, and local LLM agents.
 
@@ -333,4 +333,4 @@ MIT
 
 ## Author
 
-AI Support Ticket System - Prototype v2.0
+AI Support Ticket System · Powered by FastAPI + scikit-learn + ChromaDB

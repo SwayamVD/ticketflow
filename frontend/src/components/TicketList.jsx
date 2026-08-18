@@ -5,7 +5,7 @@ import PriorityBadge from "./PriorityBadge.jsx";
 import StatusBadge from "./StatusBadge.jsx";
 import { IconFilter, IconX } from "../utils/icons.jsx";
 
-export default function TicketList() {
+export default function TicketList({ userRole }) {
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState({
@@ -22,7 +22,7 @@ export default function TicketList() {
   const fetchTickets = async () => {
     setLoading(true);
     try {
-      const params = {};
+      const params = { user_role: userRole };
       if (filter.status) params.status = filter.status;
       if (filter.category) params.category = filter.category;
       if (filter.priority) params.priority = filter.priority;

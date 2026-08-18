@@ -2,7 +2,7 @@ import React from "react";
 import Analytics from "../components/Analytics.jsx";
 import TicketList from "../components/TicketList.jsx";
 
-export default function Dashboard() {
+export default function Dashboard({ userRole }) {
   return (
     <div className="space-y-6">
       <div>
@@ -14,13 +14,13 @@ export default function Dashboard() {
         </p>
       </div>
 
-      <Analytics />
+      <Analytics userRole={userRole} />
 
       <div>
         <h2 className="text-lg font-semibold text-dark-text mb-3">
           All Tickets
         </h2>
-        <TicketList />
+        <TicketList userRole={userRole} />
       </div>
     </div>
   );

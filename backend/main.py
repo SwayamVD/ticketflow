@@ -25,6 +25,7 @@ from services.chroma_service import (
 from services.confidence_service import compute_confidence
 from services.ollama_agents import run_all_agents, OLLAMA_MODEL  # Used only in /ai-analysis endpoint
 from services.text_validation_service import text_validation_service
+from services.user_service import user_service
 
 # ── App init ──────────────────────────────────────────────────────────────────
 
@@ -71,6 +72,10 @@ class TicketCreate(BaseModel):
         default=None,
         description="Subscription tier: free | basic | pro | business | enterprise",
     )
+    user_role: str = Field(
+        default="normal_user",
+        description="User role: normal_user | support_engineer",
+    )
 
     @field_validator("user_email")
     @classmethod
@@ -86,6 +91,13 @@ class TicketCreate(BaseModel):
         if v and v.lower() not in valid:
             raise ValueError(f"user_tier must be one of: {valid}")
         return v.lower() if v else v
+
+    @field_validator("user_role")
+    @classmethod
+    def validate_user_role(cls, v):
+        if not user_service.validate_role(v):
+            raise ValueError(f"user_role must be one of: {user_service.VALID_ROLES}")
+        return v
 
 
 class SimilarTicket(BaseModel):
@@ -110,6 +122,7 @@ class TicketResponse(BaseModel):
     ollama_analysis: Optional[dict] = None         # all 3 Ollama agent results
     final_solution: Optional[str] = None
     user_email: Optional[str] = None
+    user_role: str = "normal_user"
     similar_tickets: List[SimilarTicket] = []
     created_at: datetime
     updated_at: datetime
@@ -146,13 +159,18 @@ async def create_ticket(ticket: TicketCreate):
     Submit a new support ticket.
 
     Pipeline:
-      1. Text validation → reject gibberish/invalid input
-      2. ML classifier → category + confidence
-      3. Rule engine   → priority
-      4. ChromaDB      → search for similar RESOLVED tickets (past solutions)
-      5. Template      → suggested response
-      6. Persist to MongoDB
+      1. Check user permissions — only registered users can submit
+      2. Text validation → reject gibberish/invalid input
+      3. ML classifier → category + confidence
+      4. Rule engine   → priority
+      5. ChromaDB      → search for similar RESOLVED tickets (past solutions)
+      6. Template      → suggested response
+      7. Persist to MongoDB
     """
+    # ── Permission check ──────────────────────────────────────────────────────
+    if not user_service.can_submit_ticket(ticket.user_role):
+        raise HTTPException(status_code=403, detail="User role not permitted to submit tickets")
+
     combined_text = f"{ticket.subject}. {ticket.description}"
 
     # ── Text validation ──────────────────────────────────────────────────────
@@ -201,6 +219,7 @@ async def create_ticket(ticket: TicketCreate):
         "ollama_analysis": None,  # Not run on creation — only on-demand in dashboard
         "final_solution": None,
         "user_email": ticket.user_email,
+        "user_role": ticket.user_role,
         "created_at": now,
         "updated_at": now,
         "resolved_at": None,
@@ -243,8 +262,22 @@ async def list_tickets(
     category: Optional[str] = Query(None),
     priority: Optional[str] = Query(None),
     limit: int = Query(50, ge=1, le=200),
+    user_role: str = Query(
+        "normal_user",
+        description="User role: normal_user | support_engineer",
+    ),
 ):
-    """List tickets with optional filters."""
+    """
+    List tickets with optional filters.
+    
+    Permission Check:
+      - Support Engineers: Can view all tickets
+      - Normal Users: Not permitted to access this endpoint
+    """
+    # ── Permission check ──────────────────────────────────────────────────────
+    if not user_service.can_access_all_tickets(user_role):
+        raise HTTPException(status_code=403, detail="Normal users cannot access the ticket list. Only Support Engineers can.")
+
     query: dict = {}
     if status:
         query["status"] = status
@@ -288,15 +321,30 @@ async def update_ticket_status(ticket_id: str, body: StatusUpdate):
 
 
 @app.patch("/api/tickets/{ticket_id}/resolve")
-async def resolve_ticket(ticket_id: str, body: ResolveTicket):
+async def resolve_ticket(
+    ticket_id: str,
+    body: ResolveTicket,
+    user_role: str = Query(
+        "normal_user",
+        description="User role: normal_user | support_engineer",
+    ),
+):
     """
     Mark a ticket as resolved and record the final solution.
+
+    Permission Check:
+      - Support Engineers: Allowed to resolve tickets
+      - Normal Users: Not permitted
 
     This endpoint:
       1. Updates MongoDB status → "resolved", stores final_solution.
       2. Stores the ticket + solution in ChromaDB so future similar
          tickets can retrieve this resolution.
     """
+    # ── Permission check ──────────────────────────────────────────────────────
+    if not user_service.can_resolve_ticket(user_role):
+        raise HTTPException(status_code=403, detail="Only Support Engineers can resolve tickets.")
+
     ticket = await tickets_col.find_one({"ticket_id": ticket_id})
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
@@ -334,8 +382,23 @@ async def resolve_ticket(ticket_id: str, body: ResolveTicket):
 
 
 @app.get("/api/analytics/summary")
-async def get_analytics():
-    """Return ticket counts grouped by status, category, and priority."""
+async def get_analytics(
+    user_role: str = Query(
+        "normal_user",
+        description="User role: normal_user | support_engineer",
+    ),
+):
+    """
+    Return ticket counts grouped by status, category, and priority.
+    
+    Permission Check:
+      - Support Engineers: Allowed to view analytics
+      - Normal Users: Not permitted
+    """
+    # ── Permission check ──────────────────────────────────────────────────────
+    if not user_service.can_view_analytics(user_role):
+        raise HTTPException(status_code=403, detail="Only Support Engineers can view analytics.")
+
     total = await tickets_col.count_documents({})
     open_count = await tickets_col.count_documents({"status": "open"})
     in_progress_count = await tickets_col.count_documents({"status": "in_progress"})
@@ -360,12 +423,27 @@ async def get_analytics():
 
 
 @app.post("/api/tickets/{ticket_id}/ai-analysis")
-async def run_ai_analysis(ticket_id: str):
+async def run_ai_analysis(
+    ticket_id: str,
+    user_role: str = Query(
+        "normal_user",
+        description="User role: normal_user | support_engineer",
+    ),
+):
     """
     Re-run all three Ollama agents on an existing ticket on demand.
+
+    Permission Check:
+      - Support Engineers: Allowed to run analysis
+      - Normal Users: Not permitted
+
     Useful when Ollama was offline at ticket creation time.
     Updates the ticket's ollama_analysis field in MongoDB.
     """
+    # ── Permission check ──────────────────────────────────────────────────────
+    if not user_service.can_run_ai_analysis(user_role):
+        raise HTTPException(status_code=403, detail="Only Support Engineers can run AI analysis.")
+
     ticket = await tickets_col.find_one({"ticket_id": ticket_id})
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")

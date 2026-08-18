@@ -20,19 +20,19 @@ export const ticketsAPI = {
     api.patch(`/api/tickets/${ticketId}/status`, { status }),
 
   // Resolve ticket with final solution → indexed in ChromaDB
-  resolveTicket: (ticketId, finalSolution) =>
-    api.patch(`/api/tickets/${ticketId}/resolve`, { final_solution: finalSolution }),
+  resolveTicket: (ticketId, finalSolution, userRole = 'normal_user') =>
+    api.patch(`/api/tickets/${ticketId}/resolve?user_role=${userRole}`, { final_solution: finalSolution }),
 
   // Re-run all 3 Ollama agents on demand
-  runAiAnalysis: (ticketId) =>
-    api.post(`/api/tickets/${ticketId}/ai-analysis`),
+  runAiAnalysis: (ticketId, userRole = 'normal_user') =>
+    api.post(`/api/tickets/${ticketId}/ai-analysis?user_role=${userRole}`),
 
   // Standalone semantic search against ChromaDB
   searchSimilar: (subject, description, n = 3) =>
     api.get('/api/tickets/search/similar', { params: { subject, description, n } }),
 
   // Analytics
-  getAnalytics: () => api.get('/api/analytics/summary'),
+  getAnalytics: (params) => api.get('/api/analytics/summary', { params }),
 }
 
 export default api

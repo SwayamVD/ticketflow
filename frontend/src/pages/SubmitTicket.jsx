@@ -6,7 +6,7 @@ import PriorityBadge from "../components/PriorityBadge.jsx";
 import SimilarTickets from "../components/SimilarTickets.jsx";
 import { IconCheck, IconArrowRight } from "../utils/icons.jsx";
 
-export default function SubmitTicket() {
+export default function SubmitTicket({ userRole }) {
   const [createdTicket, setCreatedTicket] = useState(null);
   const navigate = useNavigate();
 
@@ -23,7 +23,7 @@ export default function SubmitTicket() {
       </div>
 
       <div className="card-dark p-6">
-        <TicketForm onSuccess={setCreatedTicket} />
+        <TicketForm onSuccess={setCreatedTicket} userRole={userRole} />
       </div>
 
       {/* ── Post-submit result ──────────────────────────────────────── */}

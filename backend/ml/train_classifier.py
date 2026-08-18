@@ -1,7 +1,10 @@
 """
-ML Training Script for Ticket Classification — TicketFlow AI
-Trains TF-IDF + Logistic Regression on 10,000 high-quality synthetic samples.
+ML Training Script for Ticket Classification — ConfiTicketAI
+Trains TF-IDF + selected classifier on 10,000 high-quality synthetic samples.
 Uses data_loader.py for generation and label mapping.
+
+CLASSIFIER SELECTION:
+  Set MODEL_TYPE = "logistic" or "random_forest" to choose algorithm
 
 Run: python train_classifier.py
 """
@@ -12,7 +15,15 @@ from pathlib import Path
 import joblib
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import classification_report, accuracy_score, confusion_matrix
+
+# ── MODEL SELECTION ────────────────────────────────────────────────────────────
+# Choose your classifier here:
+#   "logistic"      → Logistic Regression (fast, 84% accuracy)
+#   "random_forest" → Random Forest (slower, 90-95% accuracy)
+MODEL_TYPE = "logistic"  # ← CHANGE THIS TO SWITCH MODELS
+# ────────────────────────────────────────────────────────────────────────────────
 
 # Import from data_loader
 sys.path.insert(0, str(Path(__file__).parent))
@@ -69,15 +80,33 @@ def train_model():
     print(f"  ✓ Vocabulary size: {len(vectorizer.get_feature_names_out())}")
 
     # Logistic Regression with class weights to handle imbalance
-    print("\n[4/4] Training Logistic Regression classifier...")
-    model = LogisticRegression(
-        max_iter=3000,            # Increased for better convergence
-        C=0.3,                    # More regularization to prevent overfitting
-        random_state=42,
-        solver="lbfgs",
-        n_jobs=-1,                # Use all CPU cores
-        class_weight='balanced',  # ← Handle class imbalance automatically
-    )
+    print("\n[4/4] Training classifier...")
+    print(f"  Model Type: {MODEL_TYPE.upper()}")
+    
+    if MODEL_TYPE == "logistic":
+        print("  Initializing Logistic Regression...")
+        model = LogisticRegression(
+            max_iter=3000,
+            C=0.3,
+            random_state=42,
+            solver="lbfgs",
+            n_jobs=-1,
+            class_weight='balanced',
+        )
+    elif MODEL_TYPE == "random_forest":
+        print("  Initializing Random Forest...")
+        model = RandomForestClassifier(
+            n_estimators=200,
+            max_depth=20,
+            min_samples_split=5,
+            min_samples_leaf=2,
+            random_state=42,
+            n_jobs=-1,
+            class_weight='balanced',
+        )
+    else:
+        raise ValueError(f"Unknown MODEL_TYPE: {MODEL_TYPE}. Use 'logistic' or 'random_forest'")
+    
     model.fit(X_train_vec, y_train)
 
     # Validation metrics
@@ -117,6 +146,7 @@ def train_model():
     print("\n" + "=" * 80)
     print("TRAINING COMPLETE")
     print("=" * 80)
+    print(f"Classifier: {MODEL_TYPE.upper()}")
     print(f"Final Test Accuracy: {test_accuracy:.2%}")
     print(f"Model ready for production deployment.\n")
 

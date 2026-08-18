@@ -46,17 +46,17 @@ const PRIORITY_COLORS = {
   Low: "bg-[#88ff88]",
 };
 
-export default function Analytics() {
+export default function Analytics({ userRole }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     ticketsAPI
-      .getAnalytics()
+      .getAnalytics({ user_role: userRole })
       .then((r) => setData(r.data))
       .catch(console.error)
       .finally(() => setLoading(false));
-  }, []);
+  }, [userRole]);
 
   if (loading)
     return (
