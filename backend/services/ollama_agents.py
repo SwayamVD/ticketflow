@@ -18,7 +18,7 @@ import os
 import re
 from typing import Dict, Optional
 
-import httpx
+import ollama
 
 # ── Config ────────────────────────────────────────────────────────────────────
 
@@ -31,26 +31,31 @@ AGENT_TIMEOUT = float(os.getenv("OLLAMA_TIMEOUT", "120"))   # seconds
 
 async def _chat(system_prompt: str, user_prompt: str, json_mode: bool = False) -> str:
     """
-    Call Ollama /api/chat.
+    Call Ollama using ollama.chat().
     json_mode=True adds "format":"json" — use only for Agents 2 & 3 which
     must return structured JSON. Agent 1 returns free text so leave it False.
     """
-    payload = {
-        "model": OLLAMA_MODEL,
-        "stream": False,
-        "messages": [
+    try:
+        messages = [
             {"role": "system", "content": system_prompt.strip()},
-            {"role": "user",   "content": user_prompt.strip()},
-        ],
-    }
-    if json_mode:
-        payload["format"] = "json"
-
-    async with httpx.AsyncClient(timeout=AGENT_TIMEOUT) as client:
-        resp = await client.post(f"{OLLAMA_BASE}/api/chat", json=payload)
-        resp.raise_for_status()
-        data = resp.json()
-        return data["message"]["content"].strip()
+            {"role": "user", "content": user_prompt.strip()},
+        ]
+        
+        if json_mode:
+            response = ollama.chat(
+                model=OLLAMA_MODEL,
+                messages=messages,
+                format="json",
+            )
+        else:
+            response = ollama.chat(
+                model=OLLAMA_MODEL,
+                messages=messages,
+            )
+        
+        return response["message"]["content"].strip()
+    except Exception as e:
+        raise Exception(f"Ollama chat failed: {str(e)}")
 
 
 def _safe_json(text: str) -> Optional[dict]:

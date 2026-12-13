@@ -1,61 +1,96 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..146,100..900;1,9..146,100..900&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
-  * {
-    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    font-family: "DM Sans", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   body {
-    @apply bg-[#0f0f0f] text-[#e0e0e0];
+    @apply bg-bg text-text;
+    margin: 0;
   }
 
-  code {
-    @apply bg-[#1a1a1a] text-[#a0e7e5] px-1.5 py-0.5 rounded text-xs font-mono;
+  /* Custom scrollbar */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply bg-border rounded-full;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-text-faint;
+  }
+
+  /* Selection */
+  ::selection {
+    background: rgba(124, 111, 205, 0.3);
   }
 }
 
 @layer components {
-  /* Professional dark card */
-  .card-dark {
-    @apply bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg transition-all duration-200;
+  .card {
+    @apply bg-surface border border-border rounded-xl shadow-card;
   }
 
-  /* Subtle input styling */
-  .input-dark {
-    @apply bg-[#1a1a1a] border border-[#333333] text-[#e0e0e0] rounded-lg px-4 py-2.5 text-sm placeholder-[#666666] focus:border-[#4a9b8e] focus:outline-none focus:ring-1 focus:ring-[#4a9b8e] transition-all;
+  .card-2 {
+    @apply bg-surface-2 border border-border-subtle rounded-xl;
   }
 
-  /* Button base */
   .btn-primary {
-    @apply bg-[#1f8f82] hover:bg-[#228678] text-white px-5 py-2.5 rounded-lg font-medium text-sm transition-colors duration-200 disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg
+           bg-accent text-white text-sm font-medium
+           hover:bg-accent-hover active:scale-[0.98]
+           transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed;
   }
 
   .btn-secondary {
-    @apply border border-[#333333] text-[#e0e0e0] hover:bg-[#222222] px-5 py-2.5 rounded-lg font-medium text-sm transition-colors duration-200;
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg
+           bg-surface-2 border border-border text-text text-sm font-medium
+           hover:bg-surface-3 hover:border-accent-border active:scale-[0.98]
+           transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed;
   }
 
-  .btn-danger {
-    @apply bg-[#c73e3e] hover:bg-[#b83535] text-white px-5 py-2.5 rounded-lg font-medium text-sm transition-colors duration-200;
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg
+           text-text-muted text-sm font-medium
+           hover:bg-surface-2 hover:text-text
+           transition-all duration-150;
   }
 
-  /* Badge styling */
-  .badge-success {
-    @apply bg-[#2a4a3d] text-[#a0e7e5] text-xs font-medium px-3 py-1 rounded-full;
+  .input {
+    @apply w-full bg-surface-2 border border-border rounded-lg px-3.5 py-2.5
+           text-text text-sm placeholder:text-text-faint
+           focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/30
+           transition-colors duration-150;
   }
 
-  .badge-danger {
-    @apply bg-[#4a2a2a] text-[#ff8888] text-xs font-medium px-3 py-1 rounded-full;
+  .textarea {
+    @apply input resize-none leading-relaxed;
   }
 
-  .badge-warning {
-    @apply bg-[#4a4030] text-[#ffc75c] text-xs font-medium px-3 py-1 rounded-full;
+  .label {
+    @apply block text-sm font-medium text-text-muted mb-1.5;
   }
 
-  .badge-info {
-    @apply bg-[#2a3a4a] text-[#88bfff] text-xs font-medium px-3 py-1 rounded-full;
+  .section-title {
+    @apply text-xs font-semibold uppercase tracking-widest text-text-faint;
+  }
+
+  .divider {
+    @apply border-t border-border-subtle;
   }
 }

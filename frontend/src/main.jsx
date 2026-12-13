@@ -13,7 +13,13 @@ ReactDOM.createRoot(document.getElementById("root")).render(
         position="top-right"
         toastOptions={{
           duration: 4000,
-          style: { fontSize: "14px" },
+          style: {
+            background: "#1a1a20",
+            color: "#f0f0f4",
+            border: "1px solid #2a2a35",
+            fontFamily: "DM Sans, sans-serif",
+            fontSize: "13px",
+          },
         }}
       />
     </BrowserRouter>

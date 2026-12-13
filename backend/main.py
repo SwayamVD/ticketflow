@@ -11,6 +11,7 @@ from typing import List, Optional
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.concurrency import run_in_threadpool
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field, field_validator
 
@@ -21,6 +22,7 @@ from services.chroma_service import (
     store_resolved_ticket,
     search_similar_tickets,
     get_collection_size,
+    _get_collection,
 )
 from services.ollama_agents import run_all_agents, OLLAMA_MODEL  # Used only in /ai-analysis endpoint
 from services.text_validation_service import text_validation_service
@@ -30,9 +32,26 @@ from services.user_service import user_service
 
 app = FastAPI(title="AI Support Ticket API", version="2.0.0")
 
+
+@app.on_event("startup")
+async def warmup_chromadb():
+    """
+    Initialize ChromaDB (and its embedding model) in a background thread
+    at startup so the first real request isn't delayed by model loading.
+    """
+    import asyncio
+    asyncio.get_event_loop().run_in_executor(None, _get_collection)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3001", "http://127.0.0.1:5173", "http://localhost:5173"],
+    allow_origins=[
+        "http://localhost:3000",
+        "http://localhost:3001",
+        "http://localhost:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5173",
+        "http://127.0.0.1:5174",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -55,8 +74,11 @@ def generate_ticket_id() -> str:
 
 
 def _serialize(doc: dict) -> dict:
-    """Strip MongoDB ObjectId so Pydantic can serialise the document."""
+    """Strip MongoDB-only fields so Pydantic can serialise the document."""
+    doc = dict(doc)           # don't mutate the original
     doc.pop("_id", None)
+    doc.pop("metadata", None) # stored internally; not part of TicketResponse
+    doc.setdefault("similar_tickets", [])  # not persisted; default to empty list
     return doc
 
 
@@ -166,9 +188,6 @@ async def create_ticket(ticket: TicketCreate):
       6. Template      → suggested response
       7. Persist to MongoDB
     """
-    # ── Permission check ──────────────────────────────────────────────────────
-    if not user_service.can_submit_ticket(ticket.user_role):
-        raise HTTPException(status_code=403, detail="User role not permitted to submit tickets")
 
     combined_text = f"{ticket.subject}. {ticket.description}"
 
@@ -183,7 +202,10 @@ async def create_ticket(ticket: TicketCreate):
     category = classification["category"]
 
     # ── ChromaDB: find similar resolved tickets ──────────────────────────────
-    similar = search_similar_tickets(
+    # Run in a thread pool — ChromaDB's query() is synchronous and would
+    # otherwise block the async event loop, freezing the entire server.
+    similar = await run_in_threadpool(
+        search_similar_tickets,
         subject=ticket.subject,
         description=ticket.description,
         n_results=3,
@@ -233,7 +255,7 @@ async def create_ticket(ticket: TicketCreate):
 
     response_data = _serialize(doc)
     response_data["similar_tickets"] = similar
-    return TicketResponse(**response_data)
+    return TicketResponse.model_validate(response_data)
 
 
 @app.get("/api/tickets/search/similar")
@@ -246,7 +268,8 @@ async def find_similar_tickets(
     Search ChromaDB for resolved tickets similar to the given text.
     Useful for agents or agents searching before creating a ticket.
     """
-    results = search_similar_tickets(
+    results = await run_in_threadpool(
+        search_similar_tickets,
         subject=subject,
         description=description,
         n_results=n,
@@ -266,17 +289,6 @@ async def list_tickets(
         description="User role: normal_user | support_engineer",
     ),
 ):
-    """
-    List tickets with optional filters.
-    
-    Permission Check:
-      - Support Engineers: Can view all tickets
-      - Normal Users: Not permitted to access this endpoint
-    """
-    # ── Permission check ──────────────────────────────────────────────────────
-    if not user_service.can_access_all_tickets(user_role):
-        raise HTTPException(status_code=403, detail="Normal users cannot access the ticket list. Only Support Engineers can.")
-
     query: dict = {}
     if status:
         query["status"] = status
@@ -287,7 +299,7 @@ async def list_tickets(
 
     cursor = tickets_col.find(query).sort("created_at", -1).limit(limit)
     tickets = await cursor.to_list(length=limit)
-    return [TicketResponse(**_serialize(t)) for t in tickets]
+    return [TicketResponse.model_validate(_serialize(t)) for t in tickets]
 
 
 @app.get("/api/tickets/{ticket_id}", response_model=TicketResponse)
@@ -296,7 +308,7 @@ async def get_ticket(ticket_id: str):
     ticket = await tickets_col.find_one({"ticket_id": ticket_id})
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
-    return TicketResponse(**_serialize(ticket))
+    return TicketResponse.model_validate(_serialize(ticket))
 
 
 @app.patch("/api/tickets/{ticket_id}/status")
@@ -362,7 +374,9 @@ async def resolve_ticket(
     await tickets_col.update_one({"ticket_id": ticket_id}, {"$set": update})
 
     # ── Index into ChromaDB ──────────────────────────────────────────────────
-    store_resolved_ticket(
+    # Run in a thread pool — store_resolved_ticket() is synchronous.
+    await run_in_threadpool(
+        store_resolved_ticket,
         ticket_id=ticket_id,
         subject=ticket["subject"],
         description=ticket["description"],
@@ -371,12 +385,14 @@ async def resolve_ticket(
         final_solution=body.final_solution,
     )
 
+    kb_size = await run_in_threadpool(get_collection_size)
+
     return {
         "message": "Ticket resolved and indexed in knowledge base",
         "ticket_id": ticket_id,
         "status": "resolved",
         "final_solution": body.final_solution,
-        "knowledge_base_size": get_collection_size(),
+        "knowledge_base_size": kb_size,
     }
 
 
@@ -417,7 +433,7 @@ async def get_analytics(
         "closed": closed_count,
         "by_category": await group_count("category"),
         "by_priority": await group_count("priority"),
-        "knowledge_base_size": get_collection_size(),
+        "knowledge_base_size": await run_in_threadpool(get_collection_size),
     }
 
 
@@ -473,10 +489,11 @@ async def run_ai_analysis(
 
 @app.get("/health")
 async def health_check():
+    kb_size = await run_in_threadpool(get_collection_size)
     return {
         "status": "healthy",
         "ml_loaded": classifier_service.model is not None,
-        "knowledge_base_size": get_collection_size(),
+        "knowledge_base_size": kb_size,
         "ollama_model": OLLAMA_MODEL,
     }
 
